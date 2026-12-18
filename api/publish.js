@@ -1,3 +1,5 @@
+import { timingSafeEqual } from "node:crypto";
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
@@ -5,11 +7,25 @@ export default async function handler(req, res) {
 
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHAT_ID;
+  const setupKey = process.env.TELEGRAM_SETUP_KEY;
+  const suppliedKey = req.headers["x-setup-key"];
 
-  if (!token || !chatId) {
+  if (!token || !chatId || !setupKey) {
     return res.status(500).json({
       error: "Telegram configuration is missing"
     });
+  }
+
+  const expected = Buffer.from(setupKey);
+  const supplied = Buffer.from(
+    typeof suppliedKey === "string" ? suppliedKey : ""
+  );
+
+  if (
+    expected.length !== supplied.length ||
+    !timingSafeEqual(expected, supplied)
+  ) {
+    return res.status(401).json({ error: "Unauthorized" });
   }
 
   const { text } = req.body || {};
